@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_makanan"
+            android:icon="@drawable/ic_makanan"
+            android:title="Makanan" />
+        <item
+            android:id="@+id/nav_minuman"
+            android:icon="@drawable/ic_minuman"
+            android:title="Minuman" />
+        <item
+            android:id="@+id/nav_manisan"
+            android:icon="@drawable/ic_manisan"
+            android:title="Manisan &amp; Penutup" />
+        <item
+            android:id="@+id/nav_spesial"
+            android:icon="@drawable/ic_spesial"
+            android:title="Menu Spesial Hari Ini" />
+        <item
+            android:id="@+id/nav_diskon"
+            android:icon="@drawable/ic_diskon"
+            android:title="Diskon Hari Ini" />
+    </group>
+    <item android:title="Transaksi">
+        <menu>
+            <item
+                android:id="@+id/nav_keranjang"
+                android:icon="@drawable/ic_cart"
+                android:title="Keranjang Belanja" />
+        </menu>
+    </item>
+</menu>
