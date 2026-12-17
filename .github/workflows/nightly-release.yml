@@ -1,0 +1,96 @@
+name: Nightly FlesRelease
+
+on:
+  schedule:
+    # Runs every day at 00:00 UTC (08:00 WITA)
+    - cron: '0 0 * * *'
+  workflow_dispatch: # Allows manual trigger from the GitHub Actions tab
+
+permissions:
+  contents: write # Required to push tags and publish GitHub Releases
+
+jobs:
+  nightly-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Needed to inspect full git history and tags
+
+      - name: Check for new commits since last nightly
+        id: check_changes
+        run: |
+          LAST_TAG=$(git describe --tags --match "nightly-*" --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            echo "No previous nightly tag found. Proceeding with build."
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          else
+            COMMIT_COUNT=$(git rev-list ${LAST_TAG}..HEAD --count)
+            echo "Commits since $LAST_TAG: $COMMIT_COUNT"
+            if [ "$COMMIT_COUNT" -gt 0 ]; then
+              echo "has_changes=true" >> $GITHUB_OUTPUT
+            else
+              echo "has_changes=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Generate Auto Version
+        if: steps.check_changes.outputs.has_changes == 'true'
+        id: version
+        run: |
+          VERSION_CODE=$(git rev-list --count HEAD)
+          DATE_STR=$(date -u +'%Y.%m.%d')
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          VERSION_NAME="nightly-${DATE_STR}-${SHORT_SHA}"
+
+          echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+          echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "tag_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+
+      - name: Set up JDK 21
+        if: steps.check_changes.outputs.has_changes == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        if: steps.check_changes.outputs.has_changes == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        if: steps.check_changes.outputs.has_changes == 'true'
+        run: chmod +x ./gradlew
+
+      - name: Build Debug APK
+        if: steps.check_changes.outputs.has_changes == 'true'
+        run: |
+          ./gradlew assembleDebug \
+            -PversionCode=${{ steps.version.outputs.version_code }} \
+            -PversionName=${{ steps.version.outputs.version_name }}
+
+      - name: Rename APK
+        if: steps.check_changes.outputs.has_changes == 'true'
+        run: |
+          mv app/build/outputs/apk/debug/app-debug.apk \
+             app/build/outputs/apk/debug/aplikasibuaatarumahmakan-${{ steps.version.outputs.version_name }}.apk
+
+      - name: Configure Git Author & Push Tag
+        if: steps.check_changes.outputs.has_changes == 'true'
+        run: |
+          git config user.name "flessan"
+          git config user.email "132740827+flessan@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.tag_name }}" -m "Nightly build ${{ steps.version.outputs.version_name }}"
+          git push origin "${{ steps.version.outputs.tag_name }}"
+
+      - name: Create GitHub Nightly Release
+        if: steps.check_changes.outputs.has_changes == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: "Nightly ${{ steps.version.outputs.version_name }}"
+          prerelease: true
+          generate_release_notes: true
+          files: app/build/outputs/apk/debug/aplikasibuaatarumahmakan-${{ steps.version.outputs.version_name }}.apk
